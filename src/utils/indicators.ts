@@ -193,10 +193,14 @@ export function enrichCandles(
   const highs = rawCandles.map(c => c.high);
   const lows = rawCandles.map(c => c.low);
 
+  const sma9 = calculateSMA(closes, 9);
+  const sma21 = calculateSMA(closes, 21);
+  const sma200 = calculateSMA(closes, 200);
   const ema20 = calculateEMA(closes, 20, anchors?.ema20);
   const ema50 = calculateEMA(closes, 50, anchors?.ema50);
   const ema200 = calculateEMA(closes, 200, anchors?.ema200);
   const rsi14 = calculateRSI(closes, 14);
+  const rsi2 = calculateRSI(closes, 2);
   const { k: stochK, d: stochD } = calculateStochastic(highs, lows, closes, 14, 3);
   const { macdLine, signalLine, histogram } = calculateMACD(closes, 12, 26, 9);
   const { upper: bbUpper, lower: bbLower, basis: bbBasis } = calculateBollingerBands(closes, 20, 2);
@@ -211,10 +215,14 @@ export function enrichCandles(
 
   return rawCandles.map((c, i) => ({
     ...c,
+    sma9: Number(sma9[i]?.toFixed(2)),
+    sma21: Number(sma21[i]?.toFixed(2)),
+    sma200: Number(sma200[i]?.toFixed(2)),
     ema20: Number(ema20[i]?.toFixed(2)),
     ema50: Number(ema50[i]?.toFixed(2)),
     ema200: Number(ema200[i]?.toFixed(2)),
     rsi14: Number(rsi14[i]?.toFixed(1)),
+    rsi2: Number(rsi2[i]?.toFixed(2)),
     stochK: Number(stochK[i]?.toFixed(1)),
     stochD: Number(stochD[i]?.toFixed(1)),
     macd: Number(macdLine[i]?.toFixed(2)),

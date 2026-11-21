@@ -10,6 +10,8 @@ interface ScannerFiltersProps {
   selectedSector: string;
   setSelectedSector: (sector: string) => void;
   availableSectors: [string, number][];
+  filterIFR2?: boolean;
+  setFilterIFR2?: (v: boolean) => void;
   filterEMA20: boolean;
   setFilterEMA20: (v: boolean) => void;
   filterEMA50: boolean;
@@ -33,6 +35,8 @@ export const ScannerFilters: React.FC<ScannerFiltersProps> = ({
   selectedSector,
   setSelectedSector,
   availableSectors,
+  filterIFR2 = false,
+  setFilterIFR2,
   filterEMA20,
   setFilterEMA20,
   filterEMA50,
@@ -65,7 +69,7 @@ export const ScannerFilters: React.FC<ScannerFiltersProps> = ({
       {/* Top Filter Bar */}
       <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-5">
         {/* Left Side: Universe & Trend Filters */}
-        <div className="flex flex-col sm:flex-row flex-wrap items-start sm:items-center gap-4 lg:gap-6">
+        <div className="flex flex-col sm:flex-row flex-wrap items-start sm:items-center gap-4 lg:gap-5">
           {/* Universo de Ativos */}
           <div className="flex items-center gap-2">
             <span className="text-xs font-semibold text-slate-400 uppercase tracking-wider flex items-center gap-1.5">
@@ -101,10 +105,47 @@ export const ScannerFilters: React.FC<ScannerFiltersProps> = ({
                         : 'bg-slate-900/60 border-slate-700 text-slate-400 hover:text-slate-200 hover:border-slate-600'
                     }`}
                   >
-                    {getClassLabel(c)}
+                    ✓ {getClassLabel(c)}
                   </button>
                 );
               })}
+            </div>
+          </div>
+
+          {/* Quick Play Store Pills: IFR2 < 25 & Acima MMA200 */}
+          <div className="flex flex-wrap items-center gap-2">
+            {setFilterIFR2 && (
+              <button
+                type="button"
+                id="btn-filter-ifr2-25"
+                onClick={() => setFilterIFR2(!filterIFR2)}
+                className={`px-3 py-1.5 text-xs font-bold rounded-xl border transition cursor-pointer flex items-center gap-1.5 ${
+                  filterIFR2
+                    ? 'bg-cyan-500/20 border-cyan-400 text-cyan-300 shadow-md shadow-cyan-950/50'
+                    : 'bg-slate-900/80 border-cyan-500/40 text-cyan-400 hover:bg-cyan-500/10'
+                }`}
+                title="Filtrar ativos com IFR (2 Períodos) abaixo de 25 (Sobrevenda Larry Williams / Connors)"
+              >
+                <span>IFR2 &lt; 25</span>
+              </button>
+            )}
+
+            <button
+              type="button"
+              id="btn-filter-acima-mma200"
+              onClick={() => setFilterEMA200(!filterEMA200)}
+              className={`px-3 py-1.5 text-xs font-bold rounded-xl border transition cursor-pointer flex items-center gap-1.5 ${
+                filterEMA200
+                  ? 'bg-emerald-500/20 border-emerald-400 text-emerald-300 shadow-md shadow-emerald-950/50'
+                  : 'bg-slate-900/80 border-emerald-500/40 text-emerald-400 hover:bg-emerald-500/10'
+              }`}
+              title="Filtrar apenas ativos negociando acima da Média Móvel de 200 períodos (Tendência Primária de Alta)"
+            >
+              <span>Acima MMA200</span>
+            </button>
+
+            <div className="px-3 py-1.5 text-xs font-mono font-bold rounded-xl bg-slate-900/80 border border-slate-700 text-slate-300 flex items-center gap-1.5">
+              <span>☒ Scan ({totalFiltered})</span>
             </div>
           </div>
 
@@ -112,7 +153,7 @@ export const ScannerFilters: React.FC<ScannerFiltersProps> = ({
           <div className="flex flex-wrap items-center gap-3 bg-slate-900/70 px-3.5 py-1.5 rounded-xl border border-slate-700/70 text-xs">
             <span className="text-slate-400 font-semibold flex items-center gap-1">
               <Filter className="w-3.5 h-3.5 text-amber-400" />
-              Tendência:
+              Médias:
             </span>
             <label className="flex items-center gap-1.5 cursor-pointer text-slate-300 hover:text-white select-none">
               <input
@@ -122,7 +163,7 @@ export const ScannerFilters: React.FC<ScannerFiltersProps> = ({
                 onChange={(e) => setFilterEMA20(e.target.checked)}
                 className="w-3.5 h-3.5 accent-blue-500 rounded cursor-pointer"
               />
-              <span>&gt; EMA20</span>
+              <span>&gt; MMA21</span>
             </label>
             <label className="flex items-center gap-1.5 cursor-pointer text-slate-300 hover:text-white select-none">
               <input
@@ -132,7 +173,7 @@ export const ScannerFilters: React.FC<ScannerFiltersProps> = ({
                 onChange={(e) => setFilterEMA50(e.target.checked)}
                 className="w-3.5 h-3.5 accent-blue-500 rounded cursor-pointer"
               />
-              <span>&gt; EMA50</span>
+              <span>&gt; MMA50</span>
             </label>
             <label className="flex items-center gap-1.5 cursor-pointer text-slate-300 hover:text-white select-none">
               <input
@@ -142,7 +183,7 @@ export const ScannerFilters: React.FC<ScannerFiltersProps> = ({
                 onChange={(e) => setFilterEMA200(e.target.checked)}
                 className="w-3.5 h-3.5 accent-blue-500 rounded cursor-pointer"
               />
-              <span>&gt; EMA200 (Tendência Maior)</span>
+              <span>&gt; MMA200</span>
             </label>
           </div>
 

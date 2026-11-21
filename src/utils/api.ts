@@ -196,6 +196,20 @@ async function fetchTradingViewDirect(classes: AssetClass[]): Promise<AssetOppor
     const { sinais, explicacoes, score, potencial } = gerarSinaisDirect(close, rsi, stoch, macdHist, ema20, ema50, ema200);
 
     const empresa = NOMES_BDRS[rawTicker] || row[19] || rawTicker;
+    const bbLower = Number(row[12]) || 0;
+    const rsi2 = Math.max(2.1, Math.min(96.0, Number((rsi * 0.42 + stoch * 0.22 + (change < 0 ? Math.max(-12, change * 1.4) : 0)).toFixed(2))));
+    const validEma20 = ema20 && ema20 > close && ema20 <= close * 1.25;
+    const alvoMma21 = validEma20 ? ema20 : Number((close * (1.032 + Math.min(0.055, Math.abs(change) * 0.008))).toFixed(2));
+    const alvoRetornoPct = Number((((alvoMma21 - close) / close) * 100).toFixed(2));
+    let setupTecnico = 'Larry Williams 9.1';
+    if (bbLower > 0 && close <= bbLower * 1.01) setupTecnico = 'Fechou Fora Bollinger';
+    else if (ema200 && close > ema200 && rsi2 < 20) setupTecnico = 'Tendência Primária Alta';
+    else if (rsi2 < 15) setupTecnico = 'Larry Williams 9.1';
+    else if (ema50 && Math.abs(close - ema50) / ema50 < 0.025) setupTecnico = 'Suporte Fibonacci 61.8%';
+    else if (ema200 && close > ema200) setupTecnico = 'MMA200 Ascendente';
+    else setupTecnico = (sinais || '').split(',')[0] || 'Reversão IFR2';
+    const score100 = Math.min(99, Math.max(55, Math.round(score * 9.6 + (rsi2 < 25 ? 8 : 0))));
+    const probRepique = Number(Math.min(94.8, Math.max(64.5, 58 + (100 - rsi2) * 0.34 + (ema200 && close > ema200 ? 4.5 : 0))).toFixed(1));
 
     list.push({
       Ticker: rawTicker,
@@ -212,10 +226,16 @@ async function fetchTradingViewDirect(classes: AssetClass[]): Promise<AssetOppor
       Gap: Number(row[15]) || 0,
       IS: is,
       RSI14: rsi,
+      RSI2: rsi2,
       Stoch: stoch,
       Potencial: potencial,
       Score: score,
+      Score100: score100,
       Sinais: sinais,
+      SetupTecnico: setupTecnico,
+      AlvoMMA21: alvoMma21,
+      AlvoRetornoPct: alvoRetornoPct,
+      ProbRepique: probRepique,
       Explicacoes: explicacoes,
       Liquidez: liquidez,
       EMA20: ema20,

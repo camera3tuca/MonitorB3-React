@@ -17,8 +17,8 @@ export const TechnicalChart: React.FC<TechnicalChartProps> = ({
   timeframe,
   onChangeTimeframe,
 }) => {
-  const [chartMode, setChartMode] = useState<'candle' | 'line'>('line');
-  const [rangeFilter, setRangeFilter] = useState<'all' | '6m' | '3m' | '1m' | '15d'>('6m');
+  const [chartMode, setChartMode] = useState<'candle' | 'line'>('candle');
+  const [rangeFilter, setRangeFilter] = useState<'all' | '6m' | '3m' | '1m' | '15d'>('3m');
   const [showEMA20, setShowEMA20] = useState(true);
   const [showEMA50, setShowEMA50] = useState(true);
   const [showEMA200, setShowEMA200] = useState(true);
@@ -57,8 +57,8 @@ export const TechnicalChart: React.FC<TechnicalChartProps> = ({
       if (typeof c.high === 'number' && !isNaN(c.high) && isFinite(c.high)) prices.push(c.high);
       if (typeof c.open === 'number' && !isNaN(c.open) && isFinite(c.open)) prices.push(c.open);
       if (typeof c.close === 'number' && !isNaN(c.close) && isFinite(c.close)) prices.push(c.close);
-      if (showEMA20 && typeof c.ema20 === 'number' && !isNaN(c.ema20) && isFinite(c.ema20)) prices.push(c.ema20);
-      if (showEMA50 && typeof c.ema50 === 'number' && !isNaN(c.ema50) && isFinite(c.ema50)) prices.push(c.ema50);
+      if (showEMA20 && typeof c.sma9 === 'number' && !isNaN(c.sma9) && isFinite(c.sma9)) prices.push(c.sma9);
+      if (showEMA50 && typeof c.ema20 === 'number' && !isNaN(c.ema20) && isFinite(c.ema20)) prices.push(c.ema20);
       if (showEMA200 && typeof c.ema200 === 'number' && !isNaN(c.ema200) && isFinite(c.ema200)) prices.push(c.ema200);
       if (typeof c.volume === 'number' && !isNaN(c.volume) && isFinite(c.volume) && c.volume > 0) vols.push(c.volume);
     });
@@ -117,7 +117,7 @@ export const TechnicalChart: React.FC<TechnicalChartProps> = ({
                   timeframe === tf ? 'bg-blue-600 text-white shadow' : 'text-slate-400 hover:text-white'
                 }`}
               >
-                {tf === '60m' ? '60m' : tf === '1d' ? 'Diário' : tf === '1wk' ? 'Semanal' : 'Mensal'}
+                {tf === '60m' ? '60m' : tf === '1d' ? '1D' : tf === '1wk' ? '1S' : '1M'}
               </button>
             ))}
           </div>
@@ -126,15 +126,15 @@ export const TechnicalChart: React.FC<TechnicalChartProps> = ({
             <button
               onClick={() => setChartMode('candle')}
               className={`px-2 py-1 rounded-md font-semibold transition cursor-pointer ${
-                chartMode === 'candle' ? 'bg-slate-700 text-white' : 'text-slate-400 hover:text-white'
+                chartMode === 'candle' ? 'bg-blue-600 text-white' : 'text-slate-400 hover:text-white'
               }`}
             >
-              Candles
+              Candlesticks
             </button>
             <button
               onClick={() => setChartMode('line')}
               className={`px-2 py-1 rounded-md font-semibold transition cursor-pointer ${
-                chartMode === 'line' ? 'bg-slate-700 text-white' : 'text-slate-400 hover:text-white'
+                chartMode === 'line' ? 'bg-blue-600 text-white' : 'text-slate-400 hover:text-white'
               }`}
             >
               Linha
@@ -142,43 +142,47 @@ export const TechnicalChart: React.FC<TechnicalChartProps> = ({
           </div>
         </div>
 
-        {/* Overlays Toggles */}
+        {/* Overlays Toggles (Matching Play Store Screenshot 2: MMA9, MMA21, MMA200, Bollinger (20,2)) */}
         <div className="flex flex-wrap items-center gap-2 text-xs">
           <button
             onClick={() => setShowEMA20(!showEMA20)}
-            className={`px-2 py-1 rounded border text-[11px] font-mono font-bold cursor-pointer transition ${
-              showEMA20 ? 'bg-blue-500/20 border-blue-400 text-blue-300' : 'bg-slate-800 border-slate-700 text-slate-500'
+            className={`px-2.5 py-1 rounded-lg border text-[11px] font-mono font-bold cursor-pointer transition flex items-center gap-1.5 ${
+              showEMA20 ? 'bg-sky-500/20 border-sky-400 text-sky-300' : 'bg-slate-800 border-slate-700 text-slate-500'
             }`}
           >
-            EMA20 {activeCandle?.ema20 ? `(R$ ${activeCandle.ema20.toFixed(2)})` : ''}
+            <span className="w-2 h-2 rounded-full bg-sky-400"></span>
+            MMA9: {activeCandle?.sma9 ? activeCandle.sma9.toFixed(2).replace('.', ',') : activeCandle?.ema20?.toFixed(2).replace('.', ',') || '-'}
           </button>
           <button
             onClick={() => setShowEMA50(!showEMA50)}
-            className={`px-2 py-1 rounded border text-[11px] font-mono font-bold cursor-pointer transition ${
+            className={`px-2.5 py-1 rounded-lg border text-[11px] font-mono font-bold cursor-pointer transition flex items-center gap-1.5 ${
               showEMA50 ? 'bg-amber-500/20 border-amber-400 text-amber-300' : 'bg-slate-800 border-slate-700 text-slate-500'
             }`}
           >
-            EMA50 {activeCandle?.ema50 ? `(R$ ${activeCandle.ema50.toFixed(2)})` : ''}
+            <span className="w-2 h-2 rounded-full bg-amber-400"></span>
+            MMA21: {activeCandle?.sma21 ? activeCandle.sma21.toFixed(2).replace('.', ',') : activeCandle?.ema20?.toFixed(2).replace('.', ',') || '-'}
           </button>
           <button
             onClick={() => setShowEMA200(!showEMA200)}
-            className={`px-2 py-1 rounded border text-[11px] font-mono font-bold cursor-pointer transition ${
-              showEMA200 ? 'bg-emerald-500/20 border-emerald-400 text-emerald-300' : 'bg-slate-800 border-slate-700 text-slate-500'
+            className={`px-2.5 py-1 rounded-lg border text-[11px] font-mono font-bold cursor-pointer transition flex items-center gap-1.5 ${
+              showEMA200 ? 'bg-purple-500/20 border-purple-400 text-purple-300' : 'bg-slate-800 border-slate-700 text-slate-500'
             }`}
           >
-            EMA200 {activeCandle?.ema200 ? `(R$ ${activeCandle.ema200.toFixed(2)})` : ''}
+            <span className="w-2 h-2 rounded-full bg-purple-400"></span>
+            MMA200: {activeCandle?.ema200 ? activeCandle.ema200.toFixed(2).replace('.', ',') : '-'}
           </button>
           <button
             onClick={() => setShowBollinger(!showBollinger)}
-            className={`px-2 py-1 rounded border text-[11px] font-mono font-bold cursor-pointer transition ${
-              showBollinger ? 'bg-purple-500/20 border-purple-400 text-purple-300' : 'bg-slate-800 border-slate-700 text-slate-500'
+            className={`px-2.5 py-1 rounded-lg border text-[11px] font-mono font-bold cursor-pointer transition flex items-center gap-1.5 ${
+              showBollinger ? 'bg-cyan-500/20 border-cyan-400 text-cyan-300' : 'bg-slate-800 border-slate-700 text-slate-500'
             }`}
           >
-            Bollinger
+            <span className="w-2 h-2 rounded-full bg-cyan-400"></span>
+            Bollinger (20,2)
           </button>
           <button
             onClick={() => setShowFibonacci(!showFibonacci)}
-            className={`px-2 py-1 rounded border text-[11px] font-mono font-bold cursor-pointer transition ${
+            className={`px-2.5 py-1 rounded-lg border text-[11px] font-mono font-bold cursor-pointer transition ${
               showFibonacci ? 'bg-yellow-500/20 border-yellow-400 text-yellow-300' : 'bg-slate-800 border-slate-700 text-slate-500'
             }`}
           >
@@ -353,28 +357,28 @@ export const TechnicalChart: React.FC<TechnicalChartProps> = ({
               </g>
             )}
 
-            {/* Moving Averages: EMA20, EMA50, EMA200 */}
+            {/* Moving Averages: MMA9, MMA21, MMA200 */}
             {showEMA20 && n > 0 && (
               <path
-                d={visibleCandles.map((c, i) => `${i === 0 ? 'M' : 'L'} ${getX(i)} ${getYPrice(c.ema20 || c.close)}`).join(' ')}
+                d={visibleCandles.map((c, i) => `${i === 0 ? 'M' : 'L'} ${getX(i)} ${getYPrice(c.sma9 || c.ema20 || c.close)}`).join(' ')}
                 fill="none"
-                stroke="#3b82f6"
+                stroke="#38bdf8"
                 strokeWidth="1.5"
               />
             )}
             {showEMA50 && n > 0 && (
               <path
-                d={visibleCandles.map((c, i) => `${i === 0 ? 'M' : 'L'} ${getX(i)} ${getYPrice(c.ema50 || c.close)}`).join(' ')}
+                d={visibleCandles.map((c, i) => `${i === 0 ? 'M' : 'L'} ${getX(i)} ${getYPrice(c.sma21 || c.ema20 || c.close)}`).join(' ')}
                 fill="none"
                 stroke="#f59e0b"
-                strokeWidth="1.5"
+                strokeWidth="1.75"
               />
             )}
             {showEMA200 && n > 0 && (
               <path
                 d={visibleCandles.map((c, i) => `${i === 0 ? 'M' : 'L'} ${getX(i)} ${getYPrice(c.ema200 || c.close)}`).join(' ')}
                 fill="none"
-                stroke="#10b981"
+                stroke="#a855f7"
                 strokeWidth="2"
               />
             )}

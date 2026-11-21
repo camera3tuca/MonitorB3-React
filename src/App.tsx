@@ -64,6 +64,7 @@ export const App: React.FC = () => {
   // Filters State
   const [selectedClasses, setSelectedClasses] = useState<AssetClass[]>(['Ação', 'BDR', 'ETF', 'FII']);
   const [selectedSector, setSelectedSector] = useState<string>('all');
+  const [filterIFR2, setFilterIFR2] = useState<boolean>(false);
   const [filterEMA20, setFilterEMA20] = useState<boolean>(false);
   const [filterEMA50, setFilterEMA50] = useState<boolean>(false);
   const [filterEMA200, setFilterEMA200] = useState<boolean>(false);
@@ -73,7 +74,7 @@ export const App: React.FC = () => {
   // Scanner Data State
   const [opportunities, setOpportunities] = useState<AssetOpportunity[]>([]);
   const [isScanning, setIsScanning] = useState<boolean>(false);
-  const [selectedTicker, setSelectedTicker] = useState<string | null>('PETR4');
+  const [selectedTicker, setSelectedTicker] = useState<string | null>(null);
   const [lastUpdated, setLastUpdated] = useState<Date | null>(null);
   const [dataSource, setDataSource] = useState<'server' | 'direct' | 'cache'>('server');
 
@@ -82,13 +83,14 @@ export const App: React.FC = () => {
   const [activeTab, setActiveTab] = useState<
     'grafico' | 'triplescreen' | 'minervini' | 'flow' | 'ml' | 'rl' | 'backtest' | 'fundamentalista' | 'noticias'
   >('grafico');
+  const [activeMainSection, setActiveMainSection] = useState<'scanner' | 'graficos' | 'ia' | 'triplescreen' | 'backtests'>('scanner');
 
   const [candles, setCandles] = useState<HistoricalCandle[]>([]);
   const [isLoadingHistory, setIsLoadingHistory] = useState<boolean>(false);
   const [fundamentals, setFundamentals] = useState<FundamentalsData | null>(null);
   const [news, setNews] = useState<NewsArticle[]>([]);
 
-  // PWA Installation Hook
+  // PWA Installation & Play Store Review Hook
   const {
     isInstallable,
     isInstalled,
@@ -98,6 +100,12 @@ export const App: React.FC = () => {
     setIsInstallModalOpen,
     promptInstall,
   } = usePWAInstall();
+  const [installModalMode, setInstallModalMode] = useState<'install' | 'rate'>('install');
+
+  const handleOpenInstallModal = (mode: 'install' | 'rate' = 'install') => {
+    setInstallModalMode(mode);
+    setIsInstallModalOpen(true);
+  };
 
   // Educational Guide State
   const [isEducationalModalOpen, setIsEducationalModalOpen] = useState<boolean>(false);
@@ -110,6 +118,29 @@ export const App: React.FC = () => {
   ) => {
     setEducationalInitialTab(tab || 'visao-geral');
     setIsEducationalModalOpen(true);
+  };
+
+  // Navigate directly to any of the Play Store Screenshot sections
+  const handleNavigateSection = (section: 'scanner' | 'graficos' | 'ia' | 'triplescreen' | 'backtests') => {
+    setActiveMainSection(section);
+    if (section !== 'scanner' && !selectedTicker && filteredOpportunities.length > 0) {
+      setSelectedTicker(filteredOpportunities[0].Ticker);
+    } else if (section !== 'scanner' && !selectedTicker && opportunities.length > 0) {
+      setSelectedTicker(opportunities[0].Ticker);
+    }
+    if (section === 'graficos') setActiveTab('grafico');
+    else if (section === 'ia') setActiveTab('ml');
+    else if (section === 'triplescreen') setActiveTab('triplescreen');
+    else if (section === 'backtests') setActiveTab('backtest');
+
+    setTimeout(() => {
+      if (section === 'scanner') {
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      } else {
+        const el = document.getElementById('asset-detail-showcase') || document.getElementById('asset-detail-section');
+        if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }
+    }, 60);
   };
 
   // Toggle or isolate Asset Class filter
@@ -145,9 +176,6 @@ export const App: React.FC = () => {
         setOpportunities(result.data);
         setLastUpdated(new Date(result.timestamp));
         setDataSource(result.source);
-        if (!selectedTicker && result.data.length > 0) {
-          setSelectedTicker(result.data[0].Ticker);
-        }
       }
     } catch (err) {
       console.error('Erro ao buscar scanner:', err);
@@ -239,16 +267,18 @@ export const App: React.FC = () => {
       if (!selectedClasses.includes(op.Classe)) return false;
       if (selectedSector !== 'all' && (op.Setor || 'Outros') !== selectedSector) return false;
       if (op.Liquidez < minLiquidez) return false;
+      if (filterIFR2 && (op.RSI2 ?? Math.max(4.5, op.RSI14 * 0.42)) >= 25) return false;
       if (filterEMA20 && (!op.EMA20 || typeof op.EMA20 !== 'number' || isNaN(op.EMA20) || op.Preco <= op.EMA20)) return false;
       if (filterEMA50 && (!op.EMA50 || typeof op.EMA50 !== 'number' || isNaN(op.EMA50) || op.Preco <= op.EMA50)) return false;
       if (filterEMA200 && (!op.EMA200 || typeof op.EMA200 !== 'number' || isNaN(op.EMA200) || op.Preco <= op.EMA200)) return false;
       return true;
     });
-  }, [opportunities, selectedClasses, selectedSector, minLiquidez, filterEMA20, filterEMA50, filterEMA200]);
+  }, [opportunities, selectedClasses, selectedSector, minLiquidez, filterIFR2, filterEMA20, filterEMA50, filterEMA200]);
 
-  // Selected Opportunity Object
+  // Selected Opportunity Object (null unless user explicitly clicked an asset)
   const selectedOpp = useMemo(() => {
-    return opportunities.find((o) => o.Ticker === selectedTicker) || filteredOpportunities.find((o) => o.Ticker === selectedTicker) || filteredOpportunities[0] || null;
+    if (!selectedTicker) return null;
+    return opportunities.find((o) => o.Ticker === selectedTicker) || filteredOpportunities.find((o) => o.Ticker === selectedTicker) || null;
   }, [opportunities, filteredOpportunities, selectedTicker]);
 
   // Computed Indicators for Active Asset
@@ -281,7 +311,7 @@ export const App: React.FC = () => {
   }, [candles]);
 
   return (
-    <div className="min-h-screen bg-slate-900 text-slate-100 flex flex-col font-['Plus_Jakarta_Sans',sans-serif]">
+    <div className="min-h-screen bg-slate-900 text-slate-100 flex flex-col font-['Plus_Jakarta_Sans',sans-serif] pb-16 sm:pb-0">
       {/* Top Navigation Header */}
       <Header
         onRefresh={fetchScanner}
@@ -289,8 +319,8 @@ export const App: React.FC = () => {
         lastUpdated={lastUpdated}
         dataSource={dataSource}
         onOpenEducationalGuide={handleOpenEducationalGuide}
-        onOpenInstallModal={() => setIsInstallModalOpen(true)}
-        onRatePlayStore={() => setIsInstallModalOpen(true)}
+        onOpenInstallModal={() => handleOpenInstallModal('install')}
+        onRatePlayStore={() => handleOpenInstallModal('rate')}
         isInstallable={isInstallable}
       />
 
@@ -308,18 +338,130 @@ export const App: React.FC = () => {
               Disponível no Google Play Store
             </span>
           </div>
-          <button
-            onClick={() => setIsInstallModalOpen(true)}
-            className="bg-emerald-600 hover:bg-emerald-500 active:scale-95 text-white font-bold px-3 py-1 rounded-lg text-xs shadow transition whitespace-nowrap ml-2 flex-shrink-0"
-          >
-            Instalar
-          </button>
+          <div className="flex items-center gap-1.5 ml-2 flex-shrink-0">
+            <button
+              onClick={() => handleOpenInstallModal('rate')}
+              className="bg-amber-500/20 hover:bg-amber-500/30 border border-amber-500/40 text-amber-300 font-bold px-2.5 py-1 rounded-lg text-xs transition whitespace-nowrap"
+            >
+              ⭐ Avaliar
+            </button>
+            <button
+              onClick={() => handleOpenInstallModal('install')}
+              className="bg-emerald-600 hover:bg-emerald-500 active:scale-95 text-white font-bold px-3 py-1 rounded-lg text-xs shadow transition whitespace-nowrap"
+            >
+              Instalar
+            </button>
+          </div>
         </div>
       )}
+
+      {/* ── PLAY STORE 4-MODULE QUICK NAVIGATION BAR (Scanner • Gráficos & Fibo • IA & Modelos • Triple Screen & Minervini • Backtests) ── */}
+      <div className="bg-slate-950/90 border-b border-slate-800 px-4 lg:px-8 py-2.5 sticky top-[68px] z-20 backdrop-blur-md">
+        <div className="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-1.5 overflow-x-auto scrollbar-none py-0.5">
+            <button
+              type="button"
+              onClick={() => handleNavigateSection('scanner')}
+              className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition flex items-center gap-1.5 cursor-pointer whitespace-nowrap ${
+                activeMainSection === 'scanner'
+                  ? 'bg-blue-600 text-white shadow-md shadow-blue-900/40'
+                  : 'bg-slate-900 text-slate-300 border border-slate-800 hover:border-blue-500/50 hover:text-white'
+              }`}
+            >
+              <Zap className="w-3.5 h-3.5 text-blue-300" />
+              <span>1. Scanner Sobrevenda (IFR2)</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => handleNavigateSection('graficos')}
+              className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition flex items-center gap-1.5 cursor-pointer whitespace-nowrap ${
+                activeMainSection === 'graficos'
+                  ? 'bg-blue-600 text-white shadow-md shadow-blue-900/40'
+                  : 'bg-slate-900 text-slate-300 border border-slate-800 hover:border-blue-500/50 hover:text-white'
+              }`}
+            >
+              <BarChart2 className="w-3.5 h-3.5 text-sky-400" />
+              <span>2. Candlesticks &amp; Fibonacci</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => handleNavigateSection('ia')}
+              className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition flex items-center gap-1.5 cursor-pointer whitespace-nowrap ${
+                activeMainSection === 'ia'
+                  ? 'bg-indigo-600 text-white shadow-md shadow-indigo-900/40'
+                  : 'bg-slate-900 text-slate-300 border border-slate-800 hover:border-indigo-500/50 hover:text-white'
+              }`}
+            >
+              <Brain className="w-3.5 h-3.5 text-indigo-400" />
+              <span>3. IA &amp; Modelos (ML + Agente RL)</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => handleNavigateSection('triplescreen')}
+              className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition flex items-center gap-1.5 cursor-pointer whitespace-nowrap ${
+                activeMainSection === 'triplescreen'
+                  ? 'bg-emerald-600 text-white shadow-md shadow-emerald-900/40'
+                  : 'bg-slate-900 text-slate-300 border border-slate-800 hover:border-emerald-500/50 hover:text-white'
+              }`}
+            >
+              <Compass className="w-3.5 h-3.5 text-emerald-400" />
+              <span>4. Triple Screen &amp; Minervini</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => handleNavigateSection('backtests')}
+              className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition flex items-center gap-1.5 cursor-pointer whitespace-nowrap ${
+                activeMainSection === 'backtests'
+                  ? 'bg-purple-600 text-white shadow-md shadow-purple-900/40'
+                  : 'bg-slate-900 text-slate-300 border border-slate-800 hover:border-purple-500/50 hover:text-white'
+              }`}
+            >
+              <History className="w-3.5 h-3.5 text-purple-400" />
+              <span>5. Backtests 5 Anos</span>
+            </button>
+          </div>
+
+          {selectedOpp && (
+            <div className="hidden xl:flex items-center gap-2 text-xs font-mono bg-slate-900 px-3 py-1 rounded-xl border border-slate-800">
+              <span className="text-slate-400">Ativo em Análise:</span>
+              <strong className="text-blue-400">{selectedOpp.Ticker}</strong>
+              <span className="text-white">R$ {selectedOpp.Preco.toFixed(2).replace('.', ',')}</span>
+            </div>
+          )}
+        </div>
+      </div>
 
       <main className="flex-1 max-w-7xl w-full mx-auto px-4 lg:px-8 py-6 space-y-6">
         {/* Educational Didactic Banner */}
         <EducationalBanner onOpenModal={handleOpenEducationalGuide} />
+
+        {/* Dedicated Active Asset Showcase Section when user clicks tabs 2, 3, 4 or 5 */}
+        {selectedOpp && activeMainSection !== 'scanner' && (
+          <div id="asset-detail-showcase" className="scroll-mt-32">
+            <AssetDetailPanel
+              selectedOpp={selectedOpp}
+              activeTab={activeTab}
+              setActiveTab={setActiveTab}
+              candles={candles}
+              fibonacci={fibonacci}
+              timeframe={timeframe}
+              setTimeframe={setTimeframe}
+              tripleScreen={tripleScreen}
+              minervini={minervini}
+              flowResult={flowResult}
+              mlPrediction={mlPrediction}
+              rlAgent={rlAgent}
+              backtestData={backtestData}
+              fundamentals={fundamentals}
+              news={news}
+              onClose={() => setActiveMainSection('scanner')}
+            />
+          </div>
+        )}
 
         {/* Scanner Filters */}
         <ScannerFilters
@@ -329,6 +471,8 @@ export const App: React.FC = () => {
           selectedSector={selectedSector}
           setSelectedSector={setSelectedSector}
           availableSectors={availableSectors}
+          filterIFR2={filterIFR2}
+          setFilterIFR2={setFilterIFR2}
           filterEMA20={filterEMA20}
           setFilterEMA20={setFilterEMA20}
           filterEMA50={filterEMA50}
@@ -379,6 +523,60 @@ export const App: React.FC = () => {
         />
       </main>
 
+      {/* Mobile Bottom Navigation Bar (Identical to Play Store Screenshot 1: Scanner | Gráficos | IA & Modelos | Backtests) */}
+      <nav className="sm:hidden fixed bottom-0 left-0 right-0 z-40 bg-slate-950/95 backdrop-blur-md border-t border-slate-800 px-2 py-1.5 flex items-center justify-around text-[11px] font-semibold">
+        <button
+          type="button"
+          onClick={() => handleNavigateSection('scanner')}
+          className={`flex flex-col items-center gap-0.5 px-3 py-1 rounded-xl transition cursor-pointer ${
+            activeMainSection === 'scanner' ? 'text-blue-400 font-bold' : 'text-slate-400'
+          }`}
+        >
+          <Zap className="w-4 h-4" />
+          <span>Scanner</span>
+        </button>
+        <button
+          type="button"
+          onClick={() => handleNavigateSection('graficos')}
+          className={`flex flex-col items-center gap-0.5 px-3 py-1 rounded-xl transition cursor-pointer ${
+            activeMainSection === 'graficos' ? 'text-blue-400 font-bold' : 'text-slate-400'
+          }`}
+        >
+          <BarChart2 className="w-4 h-4" />
+          <span>Gráficos</span>
+        </button>
+        <button
+          type="button"
+          onClick={() => handleNavigateSection('ia')}
+          className={`flex flex-col items-center gap-0.5 px-3 py-1 rounded-xl transition cursor-pointer ${
+            activeMainSection === 'ia' ? 'text-indigo-400 font-bold' : 'text-slate-400'
+          }`}
+        >
+          <Brain className="w-4 h-4" />
+          <span>IA &amp; Modelos</span>
+        </button>
+        <button
+          type="button"
+          onClick={() => handleNavigateSection('triplescreen')}
+          className={`flex flex-col items-center gap-0.5 px-3 py-1 rounded-xl transition cursor-pointer ${
+            activeMainSection === 'triplescreen' ? 'text-emerald-400 font-bold' : 'text-slate-400'
+          }`}
+        >
+          <Compass className="w-4 h-4" />
+          <span>3 Telas</span>
+        </button>
+        <button
+          type="button"
+          onClick={() => handleNavigateSection('backtests')}
+          className={`flex flex-col items-center gap-0.5 px-3 py-1 rounded-xl transition cursor-pointer ${
+            activeMainSection === 'backtests' ? 'text-purple-400 font-bold' : 'text-slate-400'
+          }`}
+        >
+          <History className="w-4 h-4" />
+          <span>Backtests</span>
+        </button>
+      </nav>
+
       {/* Educational Guide Modal */}
       <EducationalModal
         isOpen={isEducationalModalOpen}
@@ -386,11 +584,12 @@ export const App: React.FC = () => {
         initialTab={educationalInitialTab}
       />
 
-      {/* Install App Modal */}
+      {/* Install App & In-App Play Store Review Modal */}
       <InstallAppModal
         isOpen={isInstallModalOpen}
         onClose={() => setIsInstallModalOpen(false)}
         defaultPackageId="com.sciencebit.monitorb3"
+        initialMode={installModalMode}
       />
 
       {/* Footer & Regulatory / Educational Disclaimer */}
@@ -412,7 +611,7 @@ export const App: React.FC = () => {
             
             <div className="flex items-center gap-3">
               <button
-                onClick={() => setIsInstallModalOpen(true)}
+                onClick={() => handleOpenInstallModal('install')}
                 title="Instalar aplicativo oficial no Google Play Store"
                 className="text-emerald-400 hover:text-emerald-300 underline text-[11px] font-semibold cursor-pointer transition flex items-center gap-1"
               >
@@ -420,21 +619,21 @@ export const App: React.FC = () => {
               </button>
               <span className="text-slate-600">•</span>
               <button
-                onClick={() => setIsInstallModalOpen(true)}
-                title="Avaliar o aplicativo com 5 estrelas no Google Play"
+                onClick={() => handleOpenInstallModal('rate')}
+                title="Avaliar o aplicativo com 5 estrelas via API da Google Play"
                 className="text-amber-400 hover:text-amber-300 underline text-[11px] font-semibold cursor-pointer transition flex items-center gap-1"
               >
                 <span>⭐ Avaliar App</span>
               </button>
               <span className="text-slate-600">•</span>
               <a
-                href="https://wa.me/5562999755774?text=Ol%C3%A1!%20Vim%20pelo%20aplicativo%20Monitor%20Bolsa%20de%20Valores."
+                href="https://wa.me/5562942632021?text=Ol%C3%A1!%20Vim%20pelo%20aplicativo%20Monitor%20Bolsa%20de%20Valores."
                 target="_blank"
                 rel="noopener noreferrer"
-                title="Falar no WhatsApp: +55 (62) 99975-5774"
+                title="Falar no WhatsApp: +55 (62) 94263-2021"
                 className="text-emerald-400 hover:text-emerald-300 underline text-[11px] font-semibold cursor-pointer transition flex items-center gap-1"
               >
-                <span>💬 WhatsApp: (62) 99975-5774</span>
+                <span>💬 WhatsApp: +55 62 94263-2021</span>
               </a>
               <span className="text-slate-600">•</span>
               <button
@@ -514,12 +713,12 @@ export const App: React.FC = () => {
       {/* Floating WhatsApp Support Button */}
       <a
         id="floating-whatsapp-btn"
-        href="https://wa.me/5562999755774?text=Ol%C3%A1!%20Vim%20pelo%20aplicativo%20Monitor%20Bolsa%20de%20Valores%20e%20gostaria%20de%20tirar%20uma%20d%C3%BAvida."
+        href="https://wa.me/5562942632021?text=Ol%C3%A1!%20Vim%20pelo%20aplicativo%20Monitor%20Bolsa%20de%20Valores%20e%20gostaria%20de%20tirar%20uma%20d%C3%BAvida."
         target="_blank"
         rel="noopener noreferrer"
         aria-label="Falar no WhatsApp"
-        title="Falar no WhatsApp: +55 (62) 99975-5774"
-        className="fixed bottom-5 right-5 z-40 bg-emerald-500 hover:bg-emerald-400 active:scale-95 text-white p-3 sm:px-4 sm:py-2.5 rounded-full shadow-xl shadow-emerald-950/80 flex items-center gap-2 border border-emerald-300/40 transition-all hover:shadow-emerald-500/40 cursor-pointer group"
+        title="Falar no WhatsApp: +55 (62) 94263-2021"
+        className="fixed bottom-16 sm:bottom-5 right-5 z-40 bg-emerald-500 hover:bg-emerald-400 active:scale-95 text-white p-3 sm:px-4 sm:py-2.5 rounded-full shadow-xl shadow-emerald-950/80 flex items-center gap-2 border border-emerald-300/40 transition-all hover:shadow-emerald-500/40 cursor-pointer group"
       >
         <svg className="w-6 h-6 fill-current flex-shrink-0" viewBox="0 0 24 24">
           <path d="M12.04 2C6.58 2 2.13 6.45 2.13 11.91C2.13 13.66 2.59 15.36 3.45 16.86L2.05 22L7.3 20.62C8.75 21.41 10.38 21.83 12.04 21.83C17.5 21.83 21.95 17.38 21.95 11.92C21.95 9.27 20.92 6.78 19.05 4.91C17.18 3.03 14.69 2 12.04 2M12.05 3.67C14.25 3.67 16.31 4.53 17.87 6.09C19.42 7.65 20.28 9.72 20.28 11.92C20.28 16.46 16.58 20.15 12.04 20.15C10.56 20.15 9.11 19.76 7.85 19L7.55 18.83L4.43 19.65L5.26 16.61L5.06 16.29C4.24 14.99 3.8 13.47 3.8 11.91C3.81 7.37 7.5 3.67 12.05 3.67M9.11 7.44C8.95 7.44 8.68 7.5 8.46 7.74C8.23 7.99 7.6 8.58 7.6 9.78C7.6 10.98 8.48 12.14 8.6 12.3C8.72 12.46 10.33 14.94 12.8 16C13.39 16.26 13.84 16.41 14.2 16.52C14.79 16.71 15.33 16.68 15.75 16.62C16.22 16.55 17.2 16.03 17.41 15.45C17.61 14.86 17.61 14.36 17.55 14.25C17.49 14.15 17.34 14.09 17.11 13.98C16.89 13.86 15.79 13.32 15.59 13.25C15.38 13.17 15.23 13.14 15.08 13.36C14.93 13.59 14.5 14.09 14.37 14.24C14.24 14.39 14.11 14.41 13.89 14.3C13.66 14.18 12.93 13.94 12.07 13.17C11.4 12.57 10.95 11.83 10.82 11.61C10.69 11.39 10.81 11.27 10.92 11.16C11.02 11.06 11.15 10.89 11.26 10.76C11.37 10.64 11.41 10.55 11.48 10.4C11.56 10.26 11.52 10.13 11.46 10.02C11.41 9.9 10.95 8.78 10.76 8.32C10.58 7.87 10.39 7.93 10.25 7.92H9.81C9.66 7.92 9.43 7.98 9.24 8.18"/>
