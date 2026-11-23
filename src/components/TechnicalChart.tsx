@@ -17,7 +17,7 @@ export const TechnicalChart: React.FC<TechnicalChartProps> = ({
   timeframe,
   onChangeTimeframe,
 }) => {
-  const [chartMode, setChartMode] = useState<'candle' | 'line'>('candle');
+  const [chartMode, setChartMode] = useState<'candle' | 'line'>('line');
   const [rangeFilter, setRangeFilter] = useState<'all' | '6m' | '3m' | '1m' | '15d'>('3m');
   const [showEMA20, setShowEMA20] = useState(true);
   const [showEMA50, setShowEMA50] = useState(true);
@@ -124,20 +124,20 @@ export const TechnicalChart: React.FC<TechnicalChartProps> = ({
 
           <div className="flex bg-slate-800 rounded-lg p-0.5 border border-slate-700 text-xs">
             <button
-              onClick={() => setChartMode('candle')}
-              className={`px-2 py-1 rounded-md font-semibold transition cursor-pointer ${
-                chartMode === 'candle' ? 'bg-blue-600 text-white' : 'text-slate-400 hover:text-white'
-              }`}
-            >
-              Candlesticks
-            </button>
-            <button
               onClick={() => setChartMode('line')}
               className={`px-2 py-1 rounded-md font-semibold transition cursor-pointer ${
                 chartMode === 'line' ? 'bg-blue-600 text-white' : 'text-slate-400 hover:text-white'
               }`}
             >
               Linha
+            </button>
+            <button
+              onClick={() => setChartMode('candle')}
+              className={`px-2 py-1 rounded-md font-semibold transition cursor-pointer ${
+                chartMode === 'candle' ? 'bg-blue-600 text-white' : 'text-slate-400 hover:text-white'
+              }`}
+            >
+              Candlesticks
             </button>
           </div>
         </div>
