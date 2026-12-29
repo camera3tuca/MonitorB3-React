@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { TrendingDown, Clock, Info, ShieldCheck, ChevronDown, ChevronUp, BookOpen, Sparkles, Globe, ExternalLink, RefreshCw, GraduationCap, Download, Smartphone, Star } from 'lucide-react';
+import { TrendingDown, Clock, Info, ShieldCheck, ChevronDown, ChevronUp, BookOpen, Sparkles, Globe, ExternalLink, RefreshCw, GraduationCap, Download, Smartphone, Star, Crown, CheckCircle2 } from 'lucide-react';
 
 interface MarketStatus {
   status: 'aberta' | 'pre-abertura' | 'leilao' | 'fechada';
@@ -18,6 +18,9 @@ export interface HeaderProps {
   onOpenInstallModal?: () => void;
   onRatePlayStore?: () => void;
   isInstallable?: boolean;
+  isPro?: boolean;
+  isNativeAndroid?: boolean;
+  onOpenProModal?: () => void;
 }
 
 export const Header: React.FC<HeaderProps> = ({
@@ -28,7 +31,10 @@ export const Header: React.FC<HeaderProps> = ({
   onOpenEducationalGuide,
   onOpenInstallModal,
   onRatePlayStore,
-  isInstallable = false
+  isInstallable = false,
+  isPro = false,
+  isNativeAndroid = false,
+  onOpenProModal
 }) => {
   const [horaBrasilia, setHoraBrasilia] = useState<string>('');
   const [marketStatus, setMarketStatus] = useState<MarketStatus>({
@@ -237,8 +243,25 @@ export const Header: React.FC<HeaderProps> = ({
             </div>
           )}
 
-          {/* Install on Google Play Button */}
-          {onOpenInstallModal && (
+          {/* PRO Vitalício Button */}
+          {onOpenProModal && (
+            <button
+              id="btn-pro-vitalicio"
+              onClick={onOpenProModal}
+              className={`flex items-center gap-1.5 active:scale-95 font-extrabold px-3 py-1.5 rounded-lg shadow-sm transition cursor-pointer text-xs ${
+                isPro
+                  ? 'bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-300 border border-emerald-500/40'
+                  : 'bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-400 hover:to-orange-400 text-slate-950 shadow-amber-500/20'
+              }`}
+              title={isPro ? 'Monitor B3 PRO Vitalício Ativo' : 'Desbloquear Monitor B3 PRO Vitalício (Pagamento Único)'}
+            >
+              {isPro ? <CheckCircle2 className="w-3.5 h-3.5" /> : <Crown className="w-3.5 h-3.5" />}
+              <span>{isPro ? 'PRO Ativo' : 'PRO Vitalício'}</span>
+            </button>
+          )}
+
+          {/* Install on Google Play Button (Web only) */}
+          {onOpenInstallModal && !isNativeAndroid && (
             <button
               id="btn-open-install-modal"
               onClick={onOpenInstallModal}
@@ -259,7 +282,7 @@ export const Header: React.FC<HeaderProps> = ({
           {/* Rate on Google Play Button */}
           <button
             id="btn-rate-playstore"
-            onClick={onRatePlayStore || (() => window.open('https://play.google.com/store/apps/details?id=com.sciencebit.monitorb3', '_blank'))}
+            onClick={onRatePlayStore || (() => window.open('https://play.google.com/store/apps/details?id=com.sciencebit.monitorbolsadevaloresswingtrade', '_blank'))}
             className="flex items-center gap-1.5 bg-amber-500/10 hover:bg-amber-500/20 text-amber-300 border border-amber-500/30 hover:border-amber-400/50 active:scale-95 font-semibold px-2.5 py-1.5 rounded-lg shadow-sm transition cursor-pointer text-xs"
             title="Avaliar o Aplicativo com 5 Estrelas no Google Play Store"
           >
@@ -310,13 +333,13 @@ export const Header: React.FC<HeaderProps> = ({
           {/* App Brand Badge with Logo & Version */}
           <div
             id="brand-logo-badge"
-            title="Monitor Bolsa de Valores - Versão 1.0.5"
+            title="Monitor Bolsa de Valores - Versão 2.0"
             className="flex items-center gap-2 bg-slate-900/90 border border-slate-700/80 px-3 py-1.5 rounded-lg text-slate-300 shadow-sm"
           >
             <img src="/icon.svg" alt="Monitor Bolsa de Valores" className="w-4 h-4 rounded flex-shrink-0" />
-            <span className="font-semibold text-white tracking-wide">Monitor Bolsa</span>
+            <span className="font-semibold text-white tracking-wide">Monitor B3</span>
             <span className="bg-blue-500/25 text-blue-300 text-[10px] font-bold px-1.5 py-0.5 rounded border border-blue-500/30">
-              v1.0.5
+              v2.0
             </span>
           </div>
         </div>

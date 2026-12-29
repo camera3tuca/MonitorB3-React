@@ -1,3 +1,10 @@
-__pycache__/
-*.py[cod]
-*$py.class
+node_modules/
+dist/
+.env
+.env.local
+*.keystore
+*.jks
+android/app/build/
+android/.gradle/
+android/local.properties
+.DS_Store

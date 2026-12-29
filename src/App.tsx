@@ -6,7 +6,12 @@ import { AssetDetailPanel, TabType } from './components/AssetDetailPanel';
 import { EducationalModal } from './components/EducationalModal';
 import { EducationalBanner } from './components/EducationalBanner';
 import { InstallAppModal } from './components/InstallAppModal';
+import { ProLifetimeModal } from './components/ProLifetimeModal';
 import { usePWAInstall } from './hooks/usePWAInstall';
+import {
+  isNativeAndroidBillingAvailable,
+  restorePlayPurchases,
+} from './services/playBillingService';
 
 import {
   AssetClass,
@@ -34,7 +39,13 @@ import {
   runScannerBacktest
 } from './utils/indicators';
 import { getSectorStyle } from './utils/sectorUtils';
-import { getApiUrl, fetchScannerData, clearAppCacheAndReload } from './utils/api';
+import {
+  fetchScannerData,
+  fetchAssetHistory,
+  fetchAssetFundamentals,
+  fetchAssetNews,
+  clearAppCacheAndReload
+} from './utils/api';
 
 import {
   Activity,
@@ -58,8 +69,37 @@ import {
   ExternalLink
 } from 'lucide-react';
 
+const PRO_STORAGE_KEY = 'monitor_b3_pro_entitlement';
+
 export const App: React.FC = () => {
   const allClasses: AssetClass[] = ['Ação', 'BDR', 'ETF', 'FII'];
+  const isNativeAndroid = isNativeAndroidBillingAvailable();
+
+  // PRO Vitalício State (synced with Google Play Billing on native Android)
+  const [isPro, setIsPro] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem(PRO_STORAGE_KEY) === 'true';
+    } catch {
+      return false;
+    }
+  });
+  const [isProModalOpen, setIsProModalOpen] = useState<boolean>(false);
+
+  const handleProUnlocked = () => {
+    setIsPro(true);
+    try {
+      localStorage.setItem(PRO_STORAGE_KEY, 'true');
+    } catch {}
+  };
+
+  useEffect(() => {
+    if (!isNativeAndroid) return;
+    restorePlayPurchases().then((res) => {
+      if (res.isPro) {
+        handleProUnlocked();
+      }
+    });
+  }, [isNativeAndroid]);
 
   // Filters State
   const [selectedClasses, setSelectedClasses] = useState<AssetClass[]>(['Ação', 'BDR', 'ETF', 'FII']);
@@ -76,7 +116,7 @@ export const App: React.FC = () => {
   const [isScanning, setIsScanning] = useState<boolean>(false);
   const [selectedTicker, setSelectedTicker] = useState<string | null>(null);
   const [lastUpdated, setLastUpdated] = useState<Date | null>(null);
-  const [dataSource, setDataSource] = useState<'server' | 'direct' | 'cache'>('server');
+  const [dataSource, setDataSource] = useState<'server' | 'direct' | 'cache'>('direct');
 
   // Active Asset Analysis State
   const [timeframe, setTimeframe] = useState<string>('1d');
@@ -195,7 +235,7 @@ export const App: React.FC = () => {
     return () => clearInterval(interval);
   }, [selectedClasses]);
 
-  // Fetch selected ticker historical candles and details
+  // Fetch selected ticker historical candles and details (resilient direct native + web)
   useEffect(() => {
     if (!selectedTicker) return;
 
@@ -204,39 +244,28 @@ export const App: React.FC = () => {
 
     const loadData = async () => {
       try {
-        // Fetch historical candles
-        const histRes = await fetch(getApiUrl(`/api/history/${selectedTicker}?timeframe=${timeframe}&range=1y`));
-        if (histRes.ok && isMounted) {
-          const histJson = await histRes.json();
-          if (histJson.candles && Array.isArray(histJson.candles)) {
-            const opp = opportunities.find(o => o.Ticker === selectedTicker);
-            const anchors = {
-              ema20: histJson.indicators?.ema20 ?? opp?.EMA20,
-              ema50: histJson.indicators?.ema50 ?? opp?.EMA50,
-              ema200: histJson.indicators?.ema200 ?? opp?.EMA200,
-              rsi14: histJson.indicators?.rsi ?? opp?.RSI14,
-              stochK: histJson.indicators?.stochK ?? opp?.Stoch,
-            };
-            const enriched = enrichCandles(histJson.candles, anchors);
-            setCandles(enriched);
-          }
+        const opp = opportunities.find((o) => o.Ticker === selectedTicker) || null;
+        const [histRes, fundRes, newsRes] = await Promise.all([
+          fetchAssetHistory(selectedTicker, timeframe, opp),
+          fetchAssetFundamentals(selectedTicker, opp),
+          fetchAssetNews(selectedTicker, opp?.Empresa),
+        ]);
+
+        if (!isMounted) return;
+
+        if (histRes.candles && histRes.candles.length > 0) {
+          const anchors = {
+            ema20: histRes.indicators?.ema20 ?? opp?.EMA20,
+            ema50: histRes.indicators?.ema50 ?? opp?.EMA50,
+            ema200: histRes.indicators?.ema200 ?? opp?.EMA200,
+            rsi14: histRes.indicators?.rsi ?? opp?.RSI14,
+            stochK: histRes.indicators?.stochK ?? opp?.Stoch,
+          };
+          setCandles(enrichCandles(histRes.candles, anchors));
         }
 
-        // Fetch fundamentals
-        const fundRes = await fetch(getApiUrl(`/api/fundamentals/${selectedTicker}`));
-        if (fundRes.ok && isMounted) {
-          const fundJson = await fundRes.json();
-          setFundamentals(fundJson);
-        }
-
-        // Fetch news
-        const newsRes = await fetch(getApiUrl(`/api/news/${selectedTicker}`));
-        if (newsRes.ok && isMounted) {
-          const newsJson = await newsRes.json();
-          if (newsJson.artigos) {
-            setNews(newsJson.artigos);
-          }
-        }
+        if (fundRes) setFundamentals(fundRes);
+        if (newsRes) setNews(newsRes);
       } catch (err) {
         console.error(`Erro ao carregar dados de ${selectedTicker}:`, err);
       } finally {
@@ -322,10 +351,13 @@ export const App: React.FC = () => {
         onOpenInstallModal={() => handleOpenInstallModal('install')}
         onRatePlayStore={() => handleOpenInstallModal('rate')}
         isInstallable={isInstallable}
+        isPro={isPro}
+        isNativeAndroid={isNativeAndroid}
+        onOpenProModal={() => setIsProModalOpen(true)}
       />
 
-      {/* Mobile Play Store Quick Notification Banner */}
-      {!isInstalled && (
+      {/* Mobile Play Store Quick Notification Banner (Web only) */}
+      {!isInstalled && !isNativeAndroid && (
         <div className="bg-gradient-to-r from-slate-950 via-slate-900 to-slate-950 border-b border-emerald-500/30 px-4 py-2 sm:hidden flex items-center justify-between text-xs shadow-md">
           <div className="flex items-center gap-2 overflow-hidden">
             <svg className="w-4 h-4 flex-shrink-0" viewBox="0 0 24 24" fill="none">
@@ -395,7 +427,7 @@ export const App: React.FC = () => {
               }`}
             >
               <Brain className="w-3.5 h-3.5 text-indigo-400" />
-              <span>3. IA &amp; Modelos (ML + Agente RL)</span>
+              <span>3. IA &amp; Modelos (ML + RL)</span>
             </button>
 
             <button
@@ -458,6 +490,8 @@ export const App: React.FC = () => {
               backtestData={backtestData}
               fundamentals={fundamentals}
               news={news}
+              isPro={isPro}
+              onOpenProModal={() => setIsProModalOpen(true)}
               onClose={() => setActiveMainSection('scanner')}
             />
           </div>
@@ -516,6 +550,8 @@ export const App: React.FC = () => {
                 backtestData={backtestData}
                 fundamentals={fundamentals}
                 news={news}
+                isPro={isPro}
+                onOpenProModal={() => setIsProModalOpen(true)}
                 onClose={() => setSelectedTicker(null)}
               />
             ) : null
@@ -523,7 +559,7 @@ export const App: React.FC = () => {
         />
       </main>
 
-      {/* Mobile Bottom Navigation Bar (Identical to Play Store Screenshot 1: Scanner | Gráficos | IA & Modelos | Backtests) */}
+      {/* Mobile Bottom Navigation Bar */}
       <nav className="sm:hidden fixed bottom-0 left-0 right-0 z-40 bg-slate-950/95 backdrop-blur-md border-t border-slate-800 px-2 py-1.5 flex items-center justify-around text-[11px] font-semibold">
         <button
           type="button"
@@ -584,11 +620,19 @@ export const App: React.FC = () => {
         initialTab={educationalInitialTab}
       />
 
+      {/* Monitor B3 PRO Vitalício Modal (Google Play Billing 8) */}
+      <ProLifetimeModal
+        isOpen={isProModalOpen}
+        onClose={() => setIsProModalOpen(false)}
+        isPro={isPro}
+        onUnlocked={handleProUnlocked}
+      />
+
       {/* Install App & In-App Play Store Review Modal */}
       <InstallAppModal
         isOpen={isInstallModalOpen}
         onClose={() => setIsInstallModalOpen(false)}
-        defaultPackageId="com.sciencebit.monitorb3"
+        defaultPackageId="com.sciencebit.monitorbolsadevaloresswingtrade"
         initialMode={installModalMode}
       />
 
@@ -602,29 +646,37 @@ export const App: React.FC = () => {
                 alt="Monitor Bolsa de Valores"
                 className="w-6 h-6 rounded-lg border border-slate-700 bg-slate-950 p-0.5 flex-shrink-0"
               />
-              <span className="font-semibold text-slate-200">Monitor da Bolsa de Valores</span>
+              <span className="font-semibold text-slate-200">Monitor B3 • Bolsa de Valores</span>
               <span className="text-slate-600">•</span>
               <span className="text-blue-400 font-semibold">Swing Trade</span>
               <span className="text-slate-600">•</span>
               <span className="text-slate-400">Scanner &amp; Análise Quantitativa</span>
             </div>
             
-            <div className="flex items-center gap-3">
+            <div className="flex flex-wrap items-center justify-center gap-3">
               <button
-                onClick={() => handleOpenInstallModal('install')}
-                title="Instalar aplicativo oficial no Google Play Store"
-                className="text-emerald-400 hover:text-emerald-300 underline text-[11px] font-semibold cursor-pointer transition flex items-center gap-1"
+                onClick={() => setIsProModalOpen(true)}
+                className="text-amber-400 hover:text-amber-300 underline text-[11px] font-bold cursor-pointer transition"
               >
-                <span>Google Play Store</span>
+                {isPro ? '✓ PRO Vitalício Ativo' : 'PRO Vitalício'}
               </button>
               <span className="text-slate-600">•</span>
               <button
                 onClick={() => handleOpenInstallModal('rate')}
-                title="Avaliar o aplicativo com 5 estrelas via API da Google Play"
+                title="Avaliar o aplicativo no Google Play"
                 className="text-amber-400 hover:text-amber-300 underline text-[11px] font-semibold cursor-pointer transition flex items-center gap-1"
               >
                 <span>⭐ Avaliar App</span>
               </button>
+              <span className="text-slate-600">•</span>
+              <a
+                href="https://sciencebit.com.br/privacidade"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="text-slate-300 hover:text-white underline text-[11px] font-semibold transition"
+              >
+                Privacidade
+              </a>
               <span className="text-slate-600">•</span>
               <a
                 href="https://wa.me/5562942632021?text=Ol%C3%A1!%20Vim%20pelo%20aplicativo%20Monitor%20Bolsa%20de%20Valores."
@@ -633,30 +685,30 @@ export const App: React.FC = () => {
                 title="Falar no WhatsApp: +55 (62) 94263-2021"
                 className="text-emerald-400 hover:text-emerald-300 underline text-[11px] font-semibold cursor-pointer transition flex items-center gap-1"
               >
-                <span>💬 WhatsApp: +55 62 94263-2021</span>
+                <span>WhatsApp: +55 62 94263-2021</span>
               </a>
               <span className="text-slate-600">•</span>
               <button
                 onClick={() => handleOpenEducationalGuide('visao-geral')}
-                title="Abrir o manual didático completo para aprender a operar Swing Trade"
+                title="Abrir o manual didático completo"
                 className="text-blue-400 hover:text-blue-300 underline text-[11px] font-semibold cursor-pointer transition"
               >
                 Guia Didático
               </button>
               <span className="text-slate-600">•</span>
               <span className="bg-slate-800/80 border border-slate-750 text-slate-300 px-2.5 py-1 rounded-lg font-medium text-[11px]">
-                Versão 1.0.5
+                Versão 2.0
               </span>
               <button
                 onClick={clearAppCacheAndReload}
-                title="Limpar cache do navegador / WebView e recarregar dados novos"
+                title="Limpar cache local e recarregar dados novos"
                 className="text-slate-400 hover:text-white underline text-[11px] cursor-pointer transition"
               >
                 Limpar Cache
               </button>
               <span className="text-slate-600 hidden sm:inline">|</span>
               <span className="text-slate-400">
-                © {new Date().getFullYear()} Monitor Bolsa de Valores. Todos os direitos reservados.
+                © {new Date().getFullYear()} Monitor B3 • ScienceBit. Todos os direitos reservados.
               </span>
             </div>
           </div>

@@ -1,46 +1,64 @@
-name: Gerar Android App Bundle (.aab)
+name: Build Android AAB (Google Play Billing 8)
 
 on:
-  push:
-    branches: [ main, master ]
   workflow_dispatch:
 
 jobs:
-  build:
+  build-aab:
     runs-on: ubuntu-latest
+
     steps:
-      - name: Checkout do Repositorio
+      - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Configurar Node.js
+      - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: 20
-          cache: 'npm'
+          node-version: '22'
 
-      - name: Instalar Dependencias e Gerar Build Web
-        run: |
-          npm ci
-          npm run build
-          npx cap copy android
-
-      - name: Configurar Java 17
+      - name: Setup Java 21
         uses: actions/setup-java@v4
         with:
-          distribution: 'zulu'
-          java-version: '17'
+          distribution: 'temurin'
+          java-version: '21'
 
-      - name: Configurar Android SDK
-        uses: android-actions/setup-android@v3
+      - name: Install dependencies
+        run: npm install --legacy-peer-deps --no-audit --no-fund
 
-      - name: Compilar AAB Oficial (Release Assinado)
+      - name: Build web assets
+        run: npm run build:web
+
+      - name: Sync Capacitor Android project
+        run: npx cap sync android
+
+      - name: Decode Android upload keystore (if configured)
+        id: keystore
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
         run: |
-          cd android
+          if [ -n "$ANDROID_KEYSTORE_BASE64" ]; then
+            echo "$ANDROID_KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/upload-keystore.jks"
+            echo "ks_path=$RUNNER_TEMP/upload-keystore.jks" >> "$GITHUB_OUTPUT"
+            echo "signed=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "ks_path=" >> "$GITHUB_OUTPUT"
+            echo "signed=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Build Android App Bundle (.aab)
+        working-directory: android
+        env:
+          ANDROID_KEYSTORE_PATH: ${{ steps.keystore.outputs.ks_path }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
           chmod +x gradlew
           ./gradlew bundleRelease
 
-      - name: Disponibilizar o .AAB para Download
+      - name: Upload AAB Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: MonitorB3-v1.0.4-release
-          path: android/app/build/outputs/bundle/release/*.aab
+          name: monitor-b3-v2.0-aab
+          path: android/app/build/outputs/bundle/release/app-release.aab
+          if-no-files-found: error

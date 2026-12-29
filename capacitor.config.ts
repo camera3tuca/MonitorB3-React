@@ -1,8 +1,8 @@
 import type { CapacitorConfig } from '@capacitor/cli';
 
 const config: CapacitorConfig = {
-  appId: 'com.sciencebit.monitorb3',
-  appName: 'Monitor Bolsa de Valores',
+  appId: 'com.sciencebit.monitorbolsadevaloresswingtrade',
+  appName: 'Monitor B3',
   webDir: 'dist',
   server: {
     androidScheme: 'https',
@@ -14,6 +14,9 @@ const config: CapacitorConfig = {
     webContentsDebuggingEnabled: false
   },
   plugins: {
+    CapacitorHttp: {
+      enabled: true
+    },
     SplashScreen: {
       launchShowDuration: 1500,
       launchAutoHide: true,

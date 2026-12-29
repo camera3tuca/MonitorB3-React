@@ -30,10 +30,14 @@ export const InstallAppModal: React.FC<InstallAppModalProps> = ({
   isOpen,
   onClose,
   initialMode = 'install',
-  defaultPackageId = 'com.sciencebit.monitorb3',
+  defaultPackageId = 'com.sciencebit.monitorbolsadevaloresswingtrade',
 }) => {
   const [packageId, setPackageId] = useState<string>(() => {
-    return localStorage.getItem('playstore_package_id') || defaultPackageId;
+    const saved = localStorage.getItem('playstore_package_id');
+    if (!saved || saved === 'com.sciencebit.monitorb3') {
+      return defaultPackageId;
+    }
+    return saved;
   });
   const [copied, setCopied] = useState<boolean>(false);
   const [showConfig, setShowConfig] = useState<boolean>(false);
